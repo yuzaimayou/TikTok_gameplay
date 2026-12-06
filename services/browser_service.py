@@ -1,16 +1,25 @@
 import asyncio
 from playwright.async_api import async_playwright
 
-from config import TARGET_URL
+from config import TARGET_URL, UBLOCK_DIR,USER_DATA_DIR
 from state import app_state
 
 
 async def browser_worker() -> None:
+    ublock_path = str(UBLOCK_DIR.resolve())
+    user_data_path = str(USER_DATA_DIR.resolve())
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False)
+        context = await p.chromium.launch_persistent_context(
+            user_data_dir=user_data_path,
+            headless=False,
+            viewport={"width": 1000, "height": 800},
+            args=[
+                f"--disable-extensions-except={ublock_path}",
+                f"--load-extension={ublock_path}",
+            ],
+        )
         try:
-            context = await browser.new_context(viewport={"width": 1000, "height": 800})
-            page = await context.new_page()
+            page = context.pages[0] if context.pages else await context.new_page()
             await page.goto(TARGET_URL, wait_until="domcontentloaded")
 
             while True:
@@ -59,5 +68,5 @@ async def browser_worker() -> None:
         except asyncio.CancelledError:
             pass
         finally:
-            await browser.close()
+            await context.close()
             print("🛑 Đã đóng trình duyệt Chromium.")

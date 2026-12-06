@@ -6,6 +6,10 @@ BASE_DIR = Path(__file__).resolve().parent
 BROWSERS_DIR = BASE_DIR / "browsers"
 TEMPLATE_DIR = BASE_DIR / "web" / "templates"
 
+# Đường dẫn chứa extension uBlock và profile trình duyệt
+UBLOCK_DIR = BASE_DIR / "extensions" / "ublock"
+USER_DATA_DIR = BASE_DIR / "browser_profile"
+
 # BẮT BUỘC thiết lập trước khi import Playwright ở bất kỳ file nào
 os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS_DIR)
 
