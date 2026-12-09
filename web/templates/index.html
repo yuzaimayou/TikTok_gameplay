@@ -11,6 +11,8 @@
         input[type="range"] { flex: 1; min-width: 140px; }
         input[type="text"], input[type="number"] { padding: 8px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
         button { padding: 8px 16px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; background: #38bdf8; color: #0f172a; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        button.success { background: #22c55e; color: #052e16; }
         button.danger { background: #f43f5e; color: white; }
         button.vip { background: #f59e0b; color: #0f172a; }
         button.secondary { background: #475569; color: white; }
@@ -19,9 +21,24 @@
         ul { list-style: none; padding: 0; margin: 0; }
         li { padding: 8px 12px; background: #0f172a; margin-bottom: 6px; border-radius: 6px; display: flex; justify-content: space-between; }
         .hint { font-size: 13px; color: #94a3b8; }
+        .error-text { font-size: 13px; color: #fda4af; margin-top: 6px; }
     </style>
 </head>
 <body>
+    <div class="card">
+        <h2>📡 Kết nối kênh TikTok Live</h2>
+        <div class="row">
+            <label for="tiktokIdInput">ID Kênh TikTok:</label>
+            <input type="text" id="tiktokIdInput" placeholder="Ví dụ: @ten_kenh hoặc dán link live" style="flex: 1; min-width: 200px;">
+            <button id="reconnectBtn" class="success" onclick="reconnectTikTok()">Lưu ID & Kết nối lại 🔄</button>
+        </div>
+        <div class="row" style="margin-bottom: 4px;">
+            <span id="liveStatus" style="font-size: 14px; font-weight: 600;">🔴 TikTok: Chưa kết nối</span>
+            <a href="/overlay" target="_blank" style="margin-left:auto; color:#38bdf8; font-size:14px; font-weight:600;">Mở trang Overlay ↗</a>
+        </div>
+        <div id="liveError" class="error-text" style="display: none;"></div>
+    </div>
+
     <div class="card">
         <h2>⚙️ Điều chỉnh thời gian & Trạng thái</h2>
         <div class="row">
@@ -33,8 +50,6 @@
         <div class="row">
             <button id="pauseBtn" onclick="togglePause()">Tạm dừng</button>
             <button class="danger" onclick="skipNow()">Bỏ qua cặp đang hiện ⏭️</button>
-            <a href="/overlay" target="_blank" style="color:#38bdf8; font-size:14px; font-weight:600;">Mở trang Overlay ↗</a>
-            <span id="liveStatus" style="margin-left:auto; font-size:14px;"></span>
         </div>
     </div>
 
@@ -79,11 +94,39 @@
 
     <script>
         let isPaused = false;
-        let initializedBg = false;
+        let initialized = false;
 
         function syncDur(val) {
             document.getElementById('durRange').value = val;
             document.getElementById('durNum').value = val;
+        }
+
+        async function reconnectTikTok() {
+            const input = document.getElementById('tiktokIdInput');
+            const btn = document.getElementById('reconnectBtn');
+            const username = input.value.trim();
+            if (!username) {
+                alert('Vui lòng nhập ID TikTok trước khi kết nối!');
+                return;
+            }
+            btn.disabled = true;
+            btn.innerText = 'Đang kết nối...';
+            try {
+                const res = await fetch('/api/tiktok/connect', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({username})
+                });
+                const data = await res.json();
+                if (data.username) {
+                    input.value = '@' + data.username;
+                }
+            } finally {
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerText = 'Lưu ID & Kết nối lại 🔄';
+                }, 800);
+            }
         }
 
         async function saveConfig() {
@@ -170,13 +213,32 @@
             try {
                 const res = await fetch('/api/status');
                 const data = await res.json();
-                document.getElementById('liveStatus').innerText = data.tiktok_connected ? '🟢 TikTok: Đã kết nối' : '🔴 TikTok: Chưa kết nối';
 
-                if (!initializedBg) {
-                    initializedBg = true;
+                if (!initialized) {
+                    initialized = true;
+                    document.getElementById('tiktokIdInput').value = data.tiktok_username ? '@' + data.tiktok_username : '';
                     document.getElementById('dimRange').value = data.bg_dim;
                     document.getElementById('dimVal').innerText = Math.round(data.bg_dim * 100) + '%';
                     document.getElementById('transCheck').checked = data.transparent_mode;
+                }
+
+                const statusEl = document.getElementById('liveStatus');
+                const errEl = document.getElementById('liveError');
+
+                if (data.tiktok_connecting) {
+                    statusEl.innerText = `🟡 TikTok: Đang kết nối tới @${data.tiktok_username}...`;
+                    errEl.style.display = 'none';
+                } else if (data.tiktok_connected) {
+                    statusEl.innerText = `🟢 TikTok: Đã kết nối (@${data.tiktok_username})`;
+                    errEl.style.display = 'none';
+                } else {
+                    statusEl.innerText = `🔴 TikTok: Chưa kết nối (@${data.tiktok_username})`;
+                    if (data.tiktok_error) {
+                        errEl.innerText = '⚠️ ' + data.tiktok_error;
+                        errEl.style.display = 'block';
+                    } else {
+                        errEl.style.display = 'none';
+                    }
                 }
 
                 document.getElementById('bgStatusText').innerText = data.bg_image

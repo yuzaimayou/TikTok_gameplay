@@ -6,9 +6,14 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from config import STATIC_DIR, TEMPLATE_DIR
+from services.tiktok_service import tiktok_manager
 from state import app_state
 
 router = APIRouter()
+
+
+class TikTokConnectRequest(BaseModel):
+    username: str
 
 
 class ConfigUpdate(BaseModel):
@@ -17,7 +22,7 @@ class ConfigUpdate(BaseModel):
 
 
 class BackgroundUpdate(BaseModel):
-    image_data: Optional[str] = None  # Dạng "data:image/png;base64,..." hoặc URL http
+    image_data: Optional[str] = None
     clear_image: bool = False
     bg_dim: float = 0.45
     transparent_mode: bool = False
@@ -44,7 +49,10 @@ async def get_status() -> dict:
     return {
         "display_duration": app_state.display_duration,
         "is_paused": app_state.is_paused,
+        "tiktok_username": app_state.tiktok_username,
         "tiktok_connected": app_state.tiktok_connected,
+        "tiktok_connecting": app_state.tiktok_connecting,
+        "tiktok_error": app_state.tiktok_error,
         "current_pair": app_state.current_pair,
         "vip_queue": list(app_state.vip_queue),
         "normal_queue": list(app_state.normal_queue),
@@ -52,6 +60,15 @@ async def get_status() -> dict:
         "bg_dim": app_state.bg_dim,
         "transparent_mode": app_state.transparent_mode,
     }
+
+
+@router.post("/api/tiktok/connect")
+async def reconnect_tiktok(req: TikTokConnectRequest) -> dict:
+    cleaned = app_state.normalize_username(req.username)
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập ID TikTok hợp lệ.")
+    await tiktok_manager.connect(cleaned)
+    return {"ok": True, "username": app_state.tiktok_username}
 
 
 @router.post("/api/config")
@@ -78,7 +95,6 @@ async def update_background(bg: BackgroundUpdate) -> dict:
                 ext = header.split(";")[0].split("/")[1].lower()
                 if ext not in ("jpeg", "jpg", "png", "webp", "gif"):
                     ext = "png"
-                # Xóa ảnh custom cũ trước khi lưu ảnh mới
                 for f in STATIC_DIR.glob("custom_bg.*"):
                     f.unlink(missing_ok=True)
                 target_file = STATIC_DIR / f"custom_bg.{ext}"

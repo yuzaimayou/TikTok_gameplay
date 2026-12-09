@@ -1,28 +1,39 @@
 import asyncio
+import json
 import re
 import time
 from collections import deque
 from typing import Any, Dict, Optional, Tuple
 
 from config import (
+    BASE_DIR,
     DEFAULT_DISPLAY_DURATION,
     MAX_NORMAL_QUEUE_PER_USER,
     STATIC_DIR,
+    TIKTOK_USERNAME,
     VIP_CREDIT_EXPIRE_SECONDS,
 )
+
+SETTINGS_FILE = BASE_DIR / "bot_settings.json"
 
 
 class AppState:
     def __init__(self) -> None:
         self.display_duration: float = DEFAULT_DISPLAY_DURATION
         self.is_paused: bool = False
+
+        # Quản lý thông tin & trạng thái kết nối TikTok Live
+        self.tiktok_username: str = self._load_saved_username()
         self.tiktok_connected: bool = False
+        self.tiktok_connecting: bool = False
+        self.tiktok_error: str = ""
+
         self.current_pair: Optional[Dict[str, Any]] = None
 
         # Cấu hình giao diện & ảnh nền Overlay
         self.bg_image: str = self._detect_existing_bg()
-        self.bg_dim: float = 0.45          # Độ tối lớp phủ trên ảnh nền (0.0 -> 0.85)
-        self.transparent_mode: bool = False # Bật True nếu muốn nền trong suốt hoàn toàn cho OBS
+        self.bg_dim: float = 0.45
+        self.transparent_mode: bool = False
 
         self.vip_queue: deque = deque()
         self.normal_queue: deque = deque()
@@ -30,8 +41,42 @@ class AppState:
         self.skip_event: asyncio.Event = asyncio.Event()
 
     @staticmethod
+    def normalize_username(raw_input: str) -> str:
+        """Chuẩn hóa khi người dùng nhập @id, id thường hoặc dán cả link TikTok Live"""
+        text = raw_input.strip()
+        # Trích xuất username nếu dán link dạng https://www.tiktok.com/@ten_kenh/live
+        url_match = re.search(r"tiktok\.com/@([^/?#]+)", text, re.IGNORECASE)
+        if url_match:
+            text = url_match.group(1)
+        text = text.lstrip("@").strip()
+        return text
+
+    def _load_saved_username(self) -> str:
+        if SETTINGS_FILE.exists():
+            try:
+                data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+                saved = self.normalize_username(data.get("tiktok_username", ""))
+                if saved:
+                    return saved
+            except Exception:
+                pass
+        return self.normalize_username(TIKTOK_USERNAME)
+
+    def save_username(self, new_username: str) -> str:
+        cleaned = self.normalize_username(new_username)
+        if cleaned:
+            self.tiktok_username = cleaned
+            try:
+                SETTINGS_FILE.write_text(
+                    json.dumps({"tiktok_username": cleaned}, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+            except Exception as e:
+                print(f"⚠️ Không thể lưu file cấu hình: {e}")
+        return self.tiktok_username
+
+    @staticmethod
     def _detect_existing_bg() -> str:
-        """Tự động nhận diện nếu bạn chép sẵn file bg.jpg / bg.png / bg.webp vào web/static/"""
         if STATIC_DIR.exists():
             for ext in ("jpg", "jpeg", "png", "webp"):
                 for name in (f"custom_bg.{ext}", f"bg.{ext}"):

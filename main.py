@@ -6,21 +6,20 @@ from fastapi.staticfiles import StaticFiles
 
 import config
 from services.queue_worker import queue_worker
-from services.tiktok_service import run_tiktok_listener
+from services.tiktok_service import tiktok_manager
 from web.routes import router
 
-# Đảm bảo thư mục web/static tồn tại trước khi mount
 config.STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    tiktok_task = asyncio.create_task(run_tiktok_listener())
+    await tiktok_manager.connect()
     worker_task = asyncio.create_task(queue_worker())
     yield
-    tiktok_task.cancel()
+    await tiktok_manager.stop()
     worker_task.cancel()
-    await asyncio.gather(tiktok_task, worker_task, return_exceptions=True)
+    await asyncio.gather(worker_task, return_exceptions=True)
 
 
 app = FastAPI(title="TikTok Live Love Bot", lifespan=lifespan)
