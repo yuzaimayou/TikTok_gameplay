@@ -1,29 +1,30 @@
-# BẮT BUỘC import config đầu tiên để gán PLAYWRIGHT_BROWSERS_PATH trước khi nạp Playwright
-import config  # noqa: F401
-
 import asyncio
 from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
-from services.browser_service import browser_worker
+import config
+from services.queue_worker import queue_worker
 from services.tiktok_service import run_tiktok_listener
 from web.routes import router
+
+# Đảm bảo thư mục web/static tồn tại trước khi mount
+config.STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Khởi chạy 2 luồng nền khi server bắt đầu
     tiktok_task = asyncio.create_task(run_tiktok_listener())
-    browser_task = asyncio.create_task(browser_worker())
+    worker_task = asyncio.create_task(queue_worker())
     yield
-    # Hủy luồng và đóng trình duyệt gọn gàng khi tắt server
     tiktok_task.cancel()
-    browser_task.cancel()
-    await asyncio.gather(tiktok_task, browser_task, return_exceptions=True)
+    worker_task.cancel()
+    await asyncio.gather(tiktok_task, worker_task, return_exceptions=True)
 
 
 app = FastAPI(title="TikTok Live Love Bot", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=str(config.STATIC_DIR)), name="static")
 app.include_router(router)
 
 

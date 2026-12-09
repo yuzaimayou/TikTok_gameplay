@@ -4,19 +4,21 @@
     <meta charset="UTF-8">
     <title>Bảng Điều Khiển Bói Tình Yêu Live</title>
     <style>
-        body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
+        body { font-family: system-ui, sans-serif; max-width: 740px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
         .card { background: #1e293b; padding: 20px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #334155; }
         h2 { margin-top: 0; font-size: 18px; color: #38bdf8; }
-        .row { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
-        input[type="range"] { flex: 1; }
+        .row { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+        input[type="range"] { flex: 1; min-width: 140px; }
         input[type="text"], input[type="number"] { padding: 8px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
         button { padding: 8px 16px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; background: #38bdf8; color: #0f172a; }
         button.danger { background: #f43f5e; color: white; }
         button.vip { background: #f59e0b; color: #0f172a; }
+        button.secondary { background: #475569; color: white; }
         .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
         .vip-tag { background: #f59e0b; color: #000; }
         ul { list-style: none; padding: 0; margin: 0; }
         li { padding: 8px 12px; background: #0f172a; margin-bottom: 6px; border-radius: 6px; display: flex; justify-content: space-between; }
+        .hint { font-size: 13px; color: #94a3b8; }
     </style>
 </head>
 <body>
@@ -24,22 +26,42 @@
         <h2>⚙️ Điều chỉnh thời gian & Trạng thái</h2>
         <div class="row">
             <label>Thời gian hiện kết quả (giây):</label>
-            <input type="range" id="durRange" min="1" max="20" step="0.5" value="5" oninput="syncDur(this.value)">
-            <input type="number" id="durNum" min="0.5" max="60" step="0.5" value="5" style="width:70px" oninput="syncDur(this.value)">
+            <input type="range" id="durRange" min="1" max="20" step="0.5" value="6" oninput="syncDur(this.value)">
+            <input type="number" id="durNum" min="0.5" max="60" step="0.5" value="6" style="width:70px" oninput="syncDur(this.value)">
             <button onclick="saveConfig()">Lưu</button>
         </div>
         <div class="row">
             <button id="pauseBtn" onclick="togglePause()">Tạm dừng</button>
             <button class="danger" onclick="skipNow()">Bỏ qua cặp đang hiện ⏭️</button>
+            <a href="/overlay" target="_blank" style="color:#38bdf8; font-size:14px; font-weight:600;">Mở trang Overlay ↗</a>
             <span id="liveStatus" style="margin-left:auto; font-size:14px;"></span>
         </div>
     </div>
 
     <div class="card">
+        <h2>🖼️ Ảnh nền & Giao diện Overlay</h2>
+        <div class="row">
+            <input type="file" id="bgFileInput" accept="image/*" style="color:#cbd5e1;">
+            <button onclick="uploadBg()">Tải ảnh nền lên</button>
+            <button class="secondary" onclick="clearBg()">Xóa ảnh nền</button>
+        </div>
+        <div class="row">
+            <label>Độ tối lớp phủ (giúp nổi chữ):</label>
+            <input type="range" id="dimRange" min="0" max="0.85" step="0.05" value="0.45" oninput="document.getElementById('dimVal').innerText = Math.round(this.value*100)+'%'">
+            <span id="dimVal" style="width:42px;">45%</span>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="transCheck"> Nền trong suốt (cho OBS)
+            </label>
+            <button onclick="saveBgSettings()">Áp dụng</button>
+        </div>
+        <div class="hint" id="bgStatusText">Chưa dùng ảnh nền tùy chỉnh (đang dùng nền ngân hà mặc định).</div>
+    </div>
+
+    <div class="card">
         <h2>🧪 Thêm cặp Test (Chạy thử không cần Live)</h2>
         <div class="row">
-            <input type="text" id="tName1" placeholder="Tên người 1" value="Hoàng">
-            <input type="text" id="tName2" placeholder="Tên người 2" value="Linh">
+            <input type="text" id="tName1" placeholder="Tên người 1" value="Đức Anh">
+            <input type="text" id="tName2" placeholder="Tên người 2" value="Yến Thư">
             <button onclick="sendTest(false)">Thêm Thường</button>
             <button class="vip" onclick="sendTest(true)">🌹 Thêm VIP</button>
         </div>
@@ -57,10 +79,13 @@
 
     <script>
         let isPaused = false;
+        let initializedBg = false;
+
         function syncDur(val) {
             document.getElementById('durRange').value = val;
             document.getElementById('durNum').value = val;
         }
+
         async function saveConfig() {
             const dur = parseFloat(document.getElementById('durNum').value);
             await fetch('/api/config', {
@@ -69,14 +94,67 @@
                 body: JSON.stringify({display_duration: dur, is_paused: isPaused})
             });
         }
+
         async function togglePause() {
             isPaused = !isPaused;
             document.getElementById('pauseBtn').innerText = isPaused ? 'Tiếp tục chạy ▶️' : 'Tạm dừng ⏸️';
             await saveConfig();
         }
+
         async function skipNow() {
             await fetch('/api/skip', {method: 'POST'});
         }
+
+        async function uploadBg() {
+            const fileInput = document.getElementById('bgFileInput');
+            if (!fileInput.files || !fileInput.files[0]) {
+                alert('Vui lòng chọn một file ảnh trước!');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const dim = parseFloat(document.getElementById('dimRange').value);
+                const trans = document.getElementById('transCheck').checked;
+                await fetch('/api/background', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        image_data: e.target.result,
+                        bg_dim: dim,
+                        transparent_mode: trans
+                    })
+                });
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+        }
+
+        async function clearBg() {
+            const dim = parseFloat(document.getElementById('dimRange').value);
+            const trans = document.getElementById('transCheck').checked;
+            await fetch('/api/background', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    clear_image: true,
+                    bg_dim: dim,
+                    transparent_mode: trans
+                })
+            });
+        }
+
+        async function saveBgSettings() {
+            const dim = parseFloat(document.getElementById('dimRange').value);
+            const trans = document.getElementById('transCheck').checked;
+            await fetch('/api/background', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    bg_dim: dim,
+                    transparent_mode: trans
+                })
+            });
+        }
+
         async function sendTest(isVip) {
             const name1 = document.getElementById('tName1').value;
             const name2 = document.getElementById('tName2').value;
@@ -87,14 +165,27 @@
                 body: JSON.stringify({name1, name2, is_vip: isVip})
             });
         }
+
         async function poll() {
             try {
                 const res = await fetch('/api/status');
                 const data = await res.json();
                 document.getElementById('liveStatus').innerText = data.tiktok_connected ? '🟢 TikTok: Đã kết nối' : '🔴 TikTok: Chưa kết nối';
+
+                if (!initializedBg) {
+                    initializedBg = true;
+                    document.getElementById('dimRange').value = data.bg_dim;
+                    document.getElementById('dimVal').innerText = Math.round(data.bg_dim * 100) + '%';
+                    document.getElementById('transCheck').checked = data.transparent_mode;
+                }
+
+                document.getElementById('bgStatusText').innerText = data.bg_image
+                    ? `✅ Đang dùng ảnh nền: ${data.bg_image}`
+                    : 'Chưa dùng ảnh nền tùy chỉnh (đang dùng nền ngân hà mặc định).';
+
                 const cur = data.current_pair;
                 document.getElementById('currentBox').innerText = cur
-                    ? `${cur.is_vip ? '🌹 [VIP] ' : ''}${cur.name1} ❤️ ${cur.name2} (bởi ${cur.nickname})`
+                    ? `${cur.is_vip ? '🌹 [VIP] ' : ''}${cur.name1} ❤️ ${cur.name2} — ${cur.result.score}% (${cur.nickname})`
                     : 'Đang chờ lượt tiếp theo...';
 
                 const all = [...data.vip_queue, ...data.normal_queue];

@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Overlay Bói Tình Yêu</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center; /* Căn giữa cả ngang lẫn dọc trên máy tính */
+            padding: 24px 16px;
+            overflow-x: hidden;
+            color: #fff;
+            position: relative;
+            background: radial-gradient(circle at top, #3b0764 0%, #1e1b4b 55%, #090d16 100%);
+        }
+
+        body.transparent-bg {
+            background: transparent !important;
+        }
+
+        #bgLayer {
+            position: fixed;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: -2;
+            transition: background-image 0.4s ease;
+        }
+
+        #dimLayer {
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 7, 23, 0.45);
+            z-index: -1;
+            transition: background 0.25s ease;
+        }
+
+        /* Kích thước chuẩn lớn cho màn hình máy tính */
+        .container {
+            width: 100%;
+            max-width: 720px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-header {
+            text-align: center;
+            margin-bottom: 18px;
+            position: relative;
+            padding: 0 64px;
+        }
+
+        .hero-title {
+            font-size: 42px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            text-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
+            line-height: 1.15;
+        }
+
+        .hero-title span {
+            color: #f472b6;
+        }
+
+        .hero-sub {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #fbcfe8;
+            margin-top: 4px;
+        }
+
+        .cupid-left, .cupid-right {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 58px;
+            height: 58px;
+            opacity: 0.92;
+            filter: drop-shadow(0 0 12px rgba(244, 114, 182, 0.7));
+        }
+        .cupid-left { left: 4px; }
+        .cupid-right { right: 4px; transform: translateY(-50%) scaleX(-1); }
+
+        .card {
+            background: rgba(24, 18, 54, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 3px solid rgba(244, 114, 182, 0.82);
+            border-radius: 28px;
+            padding: 32px 36px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 32px rgba(236, 72, 153, 0.4);
+            transition: all 0.35s ease;
+        }
+
+        .card.vip {
+            background: rgba(54, 24, 6, 0.9);
+            border: 3.5px solid #fbbf24;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 45px rgba(251, 191, 36, 0.8);
+        }
+
+        .vip-banner {
+            display: inline-block;
+            background: linear-gradient(90deg, #f59e0b, #fde047);
+            color: #451a03;
+            font-weight: 800;
+            font-size: 14px;
+            padding: 6px 18px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+
+        .syntax-hint {
+            font-size: 15px;
+            color: #f9a8d4;
+            background: rgba(255, 255, 255, 0.09);
+            padding: 8px 18px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .names-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            font-size: 30px;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .name-pill {
+            background: rgba(255, 255, 255, 0.13);
+            padding: 10px 20px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .heart-beat {
+            font-size: 36px;
+            flex-shrink: 0;
+            animation: pulse 0.85s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.28); }
+        }
+
+        .score-circle {
+            font-size: 76px;
+            font-weight: 900;
+            background: linear-gradient(to right, #fbcfe8, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.05;
+            margin: 8px 0;
+        }
+
+        .card.vip .score-circle {
+            background: linear-gradient(to right, #fef08a, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .sub-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin: 18px 0;
+            text-align: left;
+        }
+
+        .metric-item {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 12px 14px;
+            border-radius: 14px;
+        }
+
+        .metric-label {
+            font-size: 13.5px;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .mini-track {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .mini-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ec4899, #f472b6);
+            transition: width 0.5s ease-out;
+        }
+
+        .card.vip .mini-fill {
+            background: linear-gradient(90deg, #f59e0b, #fde047);
+        }
+
+        .tags-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .info-chip {
+            font-size: 14.5px;
+            background: rgba(236, 72, 153, 0.2);
+            border: 1px solid rgba(244, 114, 182, 0.38);
+            color: #fce7f3;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .verdict-box {
+            background: rgba(0, 0, 0, 0.34);
+            border-radius: 16px;
+            padding: 16px 20px;
+            text-align: left;
+        }
+
+        .verdict-title {
+            font-size: 19px;
+            font-weight: 800;
+            color: #fde047;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+
+        .verdict-advice {
+            font-size: 15.5px;
+            color: #f1f5f9;
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+
+        .verdict-pred {
+            font-size: 14.5px;
+            color: #f9a8d4;
+            font-weight: 600;
+        }
+
+        .sender-tag {
+            margin-top: 14px;
+            font-size: 13.5px;
+            color: #cbd5e1;
+        }
+
+        .idle-box {
+            padding: 40px 0;
+        }
+
+        .idle-title {
+            font-size: 26px;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .idle-desc {
+            font-size: 16px;
+            color: #cbd5e1;
+        }
+
+        .queue-footer {
+            margin-top: 16px;
+            text-align: center;
+        }
+
+        .queue-pill {
+            display: inline-block;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 22px;
+            border-radius: 999px;
+            font-size: 15px;
+            color: #e2e8f0;
+        }
+
+        /* Tự động thu gọn khi mở trên màn hình dọc/điện thoại (< 768px) */
+        @media (max-width: 767px) {
+            body {
+                justify-content: flex-start;
+                padding: 48px 12px 140px;
+            }
+            .container { max-width: 480px; }
+            .hero-header { margin-bottom: 12px; padding: 0 44px; }
+            .hero-title { font-size: clamp(24px, 7vw, 34px); }
+            .hero-sub { font-size: clamp(11px, 3vw, 13px); letter-spacing: 1.2px; }
+            .cupid-left, .cupid-right { width: 40px; height: 40px; }
+            .card { padding: 18px 16px; border-radius: 22px; }
+            .syntax-hint { font-size: 12px; padding: 6px 12px; margin-bottom: 14px; }
+            .names-box { font-size: 20px; gap: 8px; }
+            .name-pill { padding: 7px 12px; }
+            .heart-beat { font-size: 24px; }
+            .score-circle { font-size: 52px; }
+            .sub-metrics { gap: 8px; margin: 12px 0; }
+            .metric-item { padding: 8px; }
+            .metric-label { font-size: 11px; }
+            .mini-track { height: 6px; }
+            .info-chip { font-size: 12px; padding: 6px 10px; }
+            .verdict-box { padding: 12px; }
+            .verdict-title { font-size: 15.5px; }
+            .verdict-advice { font-size: 13px; }
+            .verdict-pred { font-size: 12.5px; }
+            .idle-box { padding: 24px 0; }
+            .idle-title { font-size: 20px; }
+            .idle-desc { font-size: 13.5px; }
+            .queue-pill { font-size: 13px; padding: 6px 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="bgLayer"></div>
+    <div id="dimLayer"></div>
+
+    <div class="container">
+        <div class="hero-header">
+            <svg class="cupid-left" viewBox="0 0 64 64" fill="white">
+                <path d="M46 12c-4 0-7 3-7 7 0 2 1 4 2 5l-9 7c-3-4-8-6-13-5-2-5-7-8-12-7 1 5 4 9 9 11-2 4-1 9 2 12l-6 8 4 3 7-8c4 2 9 1 12-2l11 9 3-3-11-9 9-7c2 1 4 2 6 2 4 0 7-3 7-7s-3-6-7-6zm-26 24c-2-2-2-5 0-7s5-2 7 0 2 5 0 7-5 2-7 0z"/>
+            </svg>
+            <div class="hero-title">BÓI <span>TÌNH YÊU</span></div>
+            <div class="hero-sub">XEM BÓI TÌNH DUYÊN THEO TÊN</div>
+            <svg class="cupid-right" viewBox="0 0 64 64" fill="white">
+                <path d="M46 12c-4 0-7 3-7 7 0 2 1 4 2 5l-9 7c-3-4-8-6-13-5-2-5-7-8-12-7 1 5 4 9 9 11-2 4-1 9 2 12l-6 8 4 3 7-8c4 2 9 1 12-2l11 9 3-3-11-9 9-7c2 1 4 2 6 2 4 0 7-3 7-7s-3-6-7-6zm-26 24c-2-2-2-5 0-7s5-2 7 0 2 5 0 7-5 2-7 0z"/>
+            </svg>
+        </div>
+
+        <div id="mainCard" class="card">
+            <div id="vipBadge" class="vip-banner" style="display: none;">🌹 ƯU TIÊN HOA HỒNG</div><br>
+            <div class="syntax-hint">💬 Comment: <b>Tên 1 + Tên 2</b> | 🌹 Tặng hoa hồng lên top ngay!</div>
+
+            <div id="activeView" style="display: none;">
+                <div class="names-box">
+                    <span class="name-pill" id="name1">---</span>
+                    <span class="heart-beat">❤️</span>
+                    <span class="name-pill" id="name2">---</span>
+                </div>
+
+                <div class="score-circle"><span id="scoreNum">0</span>%</div>
+
+                <div class="sub-metrics">
+                    <div class="metric-item">
+                        <div class="metric-label"><span>Tính cách</span><span id="pVal">0%</span></div>
+                        <div class="mini-track"><div id="pBar" class="mini-fill"></div></div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label"><span>Lãng mạn</span><span id="rVal">0%</span></div>
+                        <div class="mini-track"><div id="rBar" class="mini-fill"></div></div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label"><span>Duyên phận</span><span id="dVal">0%</span></div>
+                        <div class="mini-track"><div id="dBar" class="mini-fill"></div></div>
+                    </div>
+                </div>
+
+                <div class="tags-row">
+                    <div class="info-chip" id="vibeChip">✨ Tần số: ---</div>
+                    <div class="info-chip" id="luckyChip">🍀 Gợi ý: ---</div>
+                </div>
+
+                <div class="verdict-box">
+                    <div class="verdict-title" id="verdictTitle"></div>
+                    <div class="verdict-advice" id="verdictAdvice"></div>
+                    <div class="verdict-pred" id="verdictPred"></div>
+                </div>
+
+                <div class="sender-tag" id="senderTag"></div>
+            </div>
+
+            <div id="idleView" class="idle-box">
+                <div class="idle-title">🔮 Đang chờ cặp đôi tiếp theo...</div>
+                <div class="idle-desc">Mời bạn bình luận tên 2 người theo cú pháp bên trên để luận giải duyên phận!</div>
+            </div>
+        </div>
+
+        <div class="queue-footer">
+            <div class="queue-pill">
+                ⏳ Hàng đợi: <b id="waitCount">0</b> cặp (<span style="color:#fbbf24">🌹 VIP: <b id="vipCount">0</b></span>)
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let lastPairKey = "";
+        let lastBgUrl = "";
+
+        function animateScore(target) {
+            const el = document.getElementById('scoreNum');
+            let current = 0;
+            const step = Math.max(1, Math.ceil(target / 20));
+            const timer = setInterval(() => {
+                current += step;
+                if (current >= target) {
+                    current = target;
+                    clearInterval(timer);
+                }
+                el.innerText = current;
+            }, 25);
+        }
+
+        async function updateOverlay() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+
+                const bgLayer = document.getElementById('bgLayer');
+                const dimLayer = document.getElementById('dimLayer');
+
+                if (data.transparent_mode) {
+                    document.body.classList.add('transparent-bg');
+                    bgLayer.style.display = 'none';
+                    dimLayer.style.display = 'none';
+                } else {
+                    document.body.classList.remove('transparent-bg');
+                    bgLayer.style.display = 'block';
+                    dimLayer.style.display = 'block';
+                    dimLayer.style.background = `rgba(9, 7, 23, ${data.bg_dim})`;
+
+                    if (data.bg_image !== lastBgUrl) {
+                        lastBgUrl = data.bg_image;
+                        bgLayer.style.backgroundImage = data.bg_image ? `url('${data.bg_image}')` : 'none';
+                    }
+                }
+
+                document.getElementById('vipCount').innerText = data.vip_queue.length;
+                document.getElementById('waitCount').innerText = data.vip_queue.length + data.normal_queue.length;
+
+                const cur = data.current_pair;
+                const card = document.getElementById('mainCard');
+                const activeView = document.getElementById('activeView');
+                const idleView = document.getElementById('idleView');
+                const vipBadge = document.getElementById('vipBadge');
+
+                if (!cur) {
+                    lastPairKey = "";
+                    card.classList.remove('vip');
+                    vipBadge.style.display = 'none';
+                    activeView.style.display = 'none';
+                    idleView.style.display = 'block';
+                    return;
+                }
+
+                const pairKey = `${cur.timestamp}_${cur.name1}_${cur.name2}`;
+                if (pairKey !== lastPairKey) {
+                    lastPairKey = pairKey;
+                    idleView.style.display = 'none';
+                    activeView.style.display = 'block';
+
+                    if (cur.is_vip) {
+                        card.classList.add('vip');
+                        vipBadge.style.display = 'inline-block';
+                    } else {
+                        card.classList.remove('vip');
+                        vipBadge.style.display = 'none';
+                    }
+
+                    const r = cur.result;
+                    document.getElementById('name1').innerText = cur.name1;
+                    document.getElementById('name2').innerText = cur.name2;
+
+                    document.getElementById('pVal').innerText = r.personality + '%';
+                    document.getElementById('pBar').style.width = r.personality + '%';
+
+                    document.getElementById('rVal').innerText = r.romance + '%';
+                    document.getElementById('rBar').style.width = r.romance + '%';
+
+                    document.getElementById('dVal').innerText = r.destiny + '%';
+                    document.getElementById('dBar').style.width = r.destiny + '%';
+
+                    document.getElementById('vibeChip').innerText = `✨ ${r.vibe}`;
+                    document.getElementById('luckyChip').innerText = `🍀 ${r.lucky}`;
+                    document.getElementById('verdictTitle').innerText = r.title;
+                    document.getElementById('verdictAdvice').innerText = r.advice;
+                    document.getElementById('verdictPred').innerText = r.prediction;
+                    document.getElementById('senderTag').innerText = `Yêu cầu bởi: ${cur.nickname}`;
+
+                    animateScore(r.score);
+                }
+            } catch (e) {}
+        }
+
+        setInterval(updateOverlay, 300);
+        updateOverlay();
+    </script>
+</body>
+</html>

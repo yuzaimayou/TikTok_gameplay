@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional, Tuple
 from config import (
     DEFAULT_DISPLAY_DURATION,
     MAX_NORMAL_QUEUE_PER_USER,
+    STATIC_DIR,
     VIP_CREDIT_EXPIRE_SECONDS,
 )
 
@@ -18,15 +19,28 @@ class AppState:
         self.tiktok_connected: bool = False
         self.current_pair: Optional[Dict[str, Any]] = None
 
+        # Cấu hình giao diện & ảnh nền Overlay
+        self.bg_image: str = self._detect_existing_bg()
+        self.bg_dim: float = 0.45          # Độ tối lớp phủ trên ảnh nền (0.0 -> 0.85)
+        self.transparent_mode: bool = False # Bật True nếu muốn nền trong suốt hoàn toàn cho OBS
+
         self.vip_queue: deque = deque()
         self.normal_queue: deque = deque()
-        # Lưu lượt ưu tiên khi khách tặng hoa hồng trước khi bình luận
         self.vip_credits: Dict[str, Dict[str, Any]] = {}
         self.skip_event: asyncio.Event = asyncio.Event()
 
     @staticmethod
+    def _detect_existing_bg() -> str:
+        """Tự động nhận diện nếu bạn chép sẵn file bg.jpg / bg.png / bg.webp vào web/static/"""
+        if STATIC_DIR.exists():
+            for ext in ("jpg", "jpeg", "png", "webp"):
+                for name in (f"custom_bg.{ext}", f"bg.{ext}"):
+                    if (STATIC_DIR / name).exists():
+                        return f"/static/{name}?v={int(time.time())}"
+        return ""
+
+    @staticmethod
     def parse_names(comment_text: str) -> Optional[Tuple[str, str]]:
-        """Bắt cú pháp: 'Tên 1 + Tên 2', 'Tên 1 - Tên 2' hoặc 'Tên 1 & Tên 2'"""
         match = re.match(
             r"^\s*([^\+\-\&]{1,25}?)\s*[\+\-\&]\s*([^\+\-\&]{1,25}?)\s*$",
             comment_text,
@@ -48,7 +62,6 @@ class AppState:
         now = time.time()
         is_vip = force_vip
 
-        # Kiểm tra credit hoa hồng đã tặng trước đó
         if not is_vip and user_id in self.vip_credits:
             credit_info = self.vip_credits[user_id]
             if credit_info["credits"] > 0 and credit_info["expire"] > now:
@@ -80,7 +93,6 @@ class AppState:
     def grant_rose_priority(
         self, user_id: str, nickname: str, count: int = 1
     ) -> None:
-        """Ưu tiên 2 chiều: đẩy bình luận đang chờ lên VIP hoặc tích lũy lượt cho bình luận sau"""
         upgraded = 0
         remaining_normal = deque()
 
@@ -116,5 +128,4 @@ class AppState:
         return None
 
 
-# Singleton state dùng chung cho toàn bộ ứng dụng
 app_state = AppState()
